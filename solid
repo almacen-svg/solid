@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Planchas</title>
+<style>
+body{margin:0;font-family:Arial;background:#eee}
+#toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:#222;color:#fff}
+button{padding:10px;font-size:14px;cursor:pointer;border:none;border-radius:6px}
+#canvas{position:relative;width:100%;height:calc(100vh - 60px);background:#fff;overflow:hidden}
+
+.tile{width:91px;height:91px;background:#4CAF50;position:absolute;border:2px solid #2e7d32;border-radius:6px}
+.side{position:absolute;font-size:10px;font-weight:bold}
+.top{top:2px;left:50%;transform:translateX(-50%)}
+.right{right:2px;top:50%;transform:translateY(-50%)}
+.bottom{bottom:2px;left:50%;transform:translateX(-50%)}
+.left{left:2px;top:50%;transform:translateY(-50%)}
+.male{color:black}
+.female{color:red}
+
+.piece{width:30.33px;height:30.33px;background:#4CAF50;position:absolute;border:1px solid #2e7d32;border-radius:3px}
+
+.edge{position:absolute;background:gold;border:2px solid #bfa100;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px}
+.horizontal{width:91px;height:20px}
+.vertical{width:20px;height:91px}
+.smallH{width:30.33px;height:20px}
+.smallV{width:20px;height:30.33px}
+
+.textBox{
+  position:absolute;
+  min-width:80px;
+  min-height:30px;
+  background:white;
+  border:2px dashed #333;
+  padding:5px;
+  cursor:grab;
+}
+
+.verticalText{
+  transform: rotate(-90deg);
+  transform-origin: left top;
+}
+
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+<button onclick="addTile()">Plancha</button>
+<button onclick="addPiece()">Tercios</button>
+<button onclick="addEdge('male')">Borde M</button>
+<button onclick="addEdge('female')">Borde H</button>
+<button onclick="addSmallEdge('male')">M Tercios</button>
+<button onclick="addSmallEdge('female')">H Tercios</button>
+<button onclick="addText()">Texto</button>
+<button onclick="clearAll()">Limpiar</button>
+<button onclick="savePDF()">PDF</button>
+</div>
+
+<div id="canvas"></div>
+
+<script>
+const canvas=document.getElementById('canvas');
+const size=91, sub=size/3;
+
+function createSides(el){
+[['top','M','male'],['right','M','male'],['bottom','H','female'],['left','H','female']].forEach(s=>{
+const d=document.createElement('div');
+d.className=`side ${s[0]} ${s[2]}`; d.innerText=s[1]; el.appendChild(d);
+});}
+
+function addTile(x=50,y=50){
+const t=document.createElement('div');
+t.className='tile'; t.style.left=x+'px'; t.style.top=y+'px';
+createSides(t); makeDrag(t); canvas.appendChild(t);
+}
+
+function addPiece(x=100,y=100){
+const p=document.createElement('div');
+p.className='piece'; p.style.left=x+'px'; p.style.top=y+'px';
+p.ondblclick=()=>p.remove(); makeDrag(p); canvas.appendChild(p);
+}
+
+function addEdge(type,x=150,y=150){
+const e=document.createElement('div');
+e.className='edge horizontal'; e.innerText=type==='male'?'M':'H';
+e.style.left=x+'px'; e.style.top=y+'px';
+e.ondblclick=()=>rotate(e,'horizontal','vertical');
+makeDrag(e,true); canvas.appendChild(e);
+}
+
+function addSmallEdge(type,x=180,y=180){
+const e=document.createElement('div');
+e.className='edge smallH'; e.innerText=type==='male'?'M':'H';
+e.style.left=x+'px'; e.style.top=y+'px';
+e.ondblclick=()=>rotate(e,'smallH','smallV');
+makeDrag(e,true); canvas.appendChild(e);
+}
+
+function addText(x=200,y=200){
+const t=document.createElement('div');
+t.className='textBox';
+t.contentEditable=true;
+t.innerText='Escribe aquí';
+t.style.left=x+'px';
+t.style.top=y+'px';
+
+// doble click = rotar horizontal/vertical
+t.ondblclick=()=>{
+  if(t.classList.contains('verticalText')){
+    t.classList.remove('verticalText');
+  }else{
+    t.classList.add('verticalText');
+  }
+};
+
+makeDrag(t);
+canvas.appendChild(t);
+}
+
+function rotate(el,a,b){
+if(el.classList.contains(a)){el.classList.remove(a);el.classList.add(b);}else{el.classList.remove(b);el.classList.add(a);} }
+
+function makeDrag(el,isEdge=false){
+let ox=0,oy=0,down=false;
+el.onmousedown=e=>{down=true;ox=e.clientX-el.offsetLeft;oy=e.clientY-el.offsetTop};
+document.onmousemove=e=>{
+if(!down) return;
+let x=e.clientX-ox, y=e.clientY-oy;
+if(!isEdge && !el.classList.contains('textBox')){
+let snap=el.classList.contains('tile')?size:sub;
+x=Math.round(x/snap)*snap;y=Math.round(y/snap)*snap;}
+el.style.left=x+'px'; el.style.top=y+'px';
+if(isEdge) snapEdge(el,x,y);
+};
+document.onmouseup=()=>down=false;
+}
+
+function snapEdge(el,x,y){
+const targets=document.querySelectorAll('.tile,.piece');
+targets.forEach(t=>{
+const w=t.classList.contains('tile')?size:sub;
+const tx=t.offsetLeft, ty=t.offsetTop;
+if(Math.abs(x-tx)<15 && Math.abs(y-(ty-20))<15){el.style.left=tx+'px';el.style.top=(ty-20)+'px';}
+if(Math.abs(x-tx)<15 && Math.abs(y-(ty+w))<15){el.style.left=tx+'px';el.style.top=(ty+w)+'px';}
+if(Math.abs(x-(tx+w))<15 && Math.abs(y-ty)<15){el.style.left=(tx+w)+'px';el.style.top=ty+'px';}
+if(Math.abs(x-(tx-20))<15 && Math.abs(y-ty)<15){el.style.left=(tx-20)+'px';el.style.top=ty+'px';}
+});}
+
+function clearAll(){canvas.innerHTML='';}
+function savePDF(){window.print();}
+</script>
+
+</body>
+</html>
